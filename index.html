@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTP 状态码速查工具</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #1f2328;
+    --text-muted: #6b7280;
+    --text-faint: #9ca3af;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --radius: 10px;
+
+    /* 分类色：按状态码百位区分 */
+    --c-1xx: #6b7280;   /* 灰：信息响应 */
+    --c-1xx-soft: #f3f4f6;
+    --c-2xx: #16a34a;   /* 绿：成功 */
+    --c-2xx-soft: #f0fdf4;
+    --c-3xx: #2563eb;   /* 蓝：重定向 */
+    --c-3xx-soft: #eff6ff;
+    --c-4xx: #ea580c;   /* 橙：客户端错误 */
+    --c-4xx-soft: #fff7ed;
+    --c-5xx: #dc2626;   /* 红：服务端错误 */
+    --c-5xx-soft: #fef2f2;
+  }
+  html.dark {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --border-strong: #484f58;
+    --text: #e6edf3;
+    --text-muted: #9198a1;
+    --text-faint: #6e7681;
+    --accent: #58a6ff;
+    --accent-hover: #79b8ff;
+    --accent-soft: #1a2332;
+    --shadow: 0 1px 3px rgba(0,0,0,.4);
+
+    --c-1xx: #9ca3af;
+    --c-1xx-soft: #1f2937;
+    --c-2xx: #4ade80;
+    --c-2xx-soft: #14532d;
+    --c-3xx: #60a5fa;
+    --c-3xx-soft: #1e3a8a;
+    --c-4xx: #fb923c;
+    --c-4xx-soft: #7c2d12;
+    --c-5xx: #f87171;
+    --c-5xx-soft: #7f1d1d;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---------- 页头 ---------- */
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 650; }
+  .logo .mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    color: #fff; font-size: 10px; font-weight: 700; line-height: 1;
+  }
+  .logo .sub { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+  .spacer { flex: 1; }
+
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--text-muted); cursor: pointer;
+    display: grid; place-items: center; transition: all .15s;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--bg); }
+  .icon-btn svg { width: 18px; height: 18px; }
+  header .icon-btn { border: none; background: transparent; }
+  header .icon-btn:hover { background: var(--bg); border-color: transparent; }
+
+  /* ---------- 控制栏 ---------- */
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 12px 20px; background: var(--panel);
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .search-wrap {
+    position: relative; flex: 1 1 240px; min-width: 200px;
+  }
+  .search-wrap svg {
+    position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+    width: 16px; height: 16px; color: var(--text-faint); pointer-events: none;
+  }
+  #search {
+    width: 100%; height: 38px; padding: 0 34px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); color: var(--text); font-size: 14px;
+  }
+  #search:focus { outline: none; border-color: var(--accent); background: var(--panel); }
+  #search::placeholder { color: var(--text-faint); }
+  .search-wrap .clear {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    width: 22px; height: 22px; border-radius: 50%; border: none;
+    background: transparent; color: var(--text-faint); cursor: pointer;
+    display: none; place-items: center; padding: 0;
+  }
+  .search-wrap .clear:hover { background: var(--border); color: var(--text-muted); }
+  .search-wrap .clear svg { position: static; transform: none; width: 12px; height: 12px; }
+  .search-wrap.has-value .clear { display: grid; }
+
+  /* 分类分段控件 */
+  .seg {
+    display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  }
+  .seg button {
+    height: 38px; padding: 0 13px; border: 0; background: var(--panel);
+    color: var(--text-muted); font-size: 13px; cursor: pointer;
+    border-right: 1px solid var(--border); transition: all .15s;
+    white-space: nowrap;
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { background: var(--bg); color: var(--text); }
+  .seg button.active { background: var(--accent-soft); color: var(--accent); }
+
+  .stat { font-size: 12px; color: var(--text-muted); margin-left: auto; }
+  .stat b { color: var(--text); font-weight: 600; }
+
+  /* ---------- 主内容 ---------- */
+  main { flex: 1; overflow: auto; padding: 18px 20px 60px; }
+  .container { max-width: 1200px; margin: 0 auto; }
+
+  .section { margin-bottom: 28px; }
+  .section-head {
+    display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px;
+    position: sticky; top: 0; z-index: 10; padding: 8px 0;
+    background: linear-gradient(to bottom, var(--bg) 70%, transparent);
+  }
+  .section-title {
+    font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px;
+  }
+  .section-title .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+  }
+  .section-count { font-size: 12px; color: var(--text-muted); }
+
+  /* 卡片网格 */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    position: relative;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 16px;
+    cursor: pointer; transition: transform .12s, box-shadow .12s, border-color .12s;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+  .card.highlight {
+    animation: highlight-pulse 1.4s ease;
+  }
+  @keyframes highlight-pulse {
+    0% { box-shadow: 0 0 0 4px var(--accent); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+
+  .card .copy-full {
+    position: absolute; top: 10px; right: 10px;
+    width: 28px; height: 28px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--text-muted); cursor: pointer;
+    display: grid; place-items: center; opacity: 0; transition: all .12s;
+  }
+  .card:hover .copy-full { opacity: 1; }
+  .card .copy-full:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .card .copy-full svg { width: 14px; height: 14px; }
+
+  .card .code {
+    font-size: 34px; font-weight: 750; line-height: 1; letter-spacing: -1px;
+    margin-bottom: 10px; font-variant-numeric: tabular-nums;
+  }
+  .card .en {
+    font-size: 13.5px; font-weight: 600; color: var(--text);
+    margin-bottom: 3px; word-break: break-word;
+  }
+  .card .zh {
+    font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px;
+  }
+  .card .desc {
+    font-size: 13px; color: var(--text); line-height: 1.55;
+    margin-bottom: 10px;
+  }
+  .card .scenarios {
+    font-size: 12px; color: var(--text-muted); line-height: 1.5;
+    padding-top: 10px; border-top: 1px solid var(--border);
+  }
+  .card .scenarios::before { content: '常见场景：'; color: var(--text-faint); }
+
+  /* 分类色绑定 */
+  .card.cat-1 { border-top: 3px solid var(--c-1xx); }
+  .card.cat-1 .code { color: var(--c-1xx); }
+  .card.cat-2 { border-top: 3px solid var(--c-2xx); }
+  .card.cat-2 .code { color: var(--c-2xx); }
+  .card.cat-3 { border-top: 3px solid var(--c-3xx); }
+  .card.cat-3 .code { color: var(--c-3xx); }
+  .card.cat-4 { border-top: 3px solid var(--c-4xx); }
+  .card.cat-4 .code { color: var(--c-4xx); }
+  .card.cat-5 { border-top: 3px solid var(--c-5xx); }
+  .card.cat-5 .code { color: var(--c-5xx); }
+
+  .dot.cat-1 { background: var(--c-1xx); }
+  .dot.cat-2 { background: var(--c-2xx); }
+  .dot.cat-3 { background: var(--c-3xx); }
+  .dot.cat-4 { background: var(--c-4xx); }
+  .dot.cat-5 { background: var(--c-5xx); }
+
+  /* 空状态 */
+  .empty {
+    text-align: center; padding: 10vh 20px; color: var(--text-muted);
+  }
+  .empty h3 { margin: 0 0 8px; color: var(--text); font-size: 17px; }
+  .empty p { margin: 0; font-size: 13.5px; }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--text); color: var(--panel);
+    padding: 9px 16px; border-radius: 8px; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    opacity: 0; pointer-events: none; transition: all .22s;
+    z-index: 200; display: flex; align-items: center; gap: 7px;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast svg { width: 15px; height: 15px; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 6px; border: 2px solid var(--bg); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-faint); }
+
+  @media (max-width: 640px) {
+    header { padding: 12px 14px; }
+    .controls { padding: 10px 14px; }
+    main { padding: 12px 14px 50px; }
+    .logo .sub { display: none; }
+    .grid { grid-template-columns: 1fr; }
+    .card .code { font-size: 30px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="mark">200</div>
+    <div>
+      HTTP 状态码速查工具
+      <div class="sub">搜索 · 分类过滤 · 一键复制 · URL 直达</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <a class="icon-btn" href="https://github.com/wangruofeng/http-status-codes" target="_blank" rel="noopener noreferrer" title="查看 GitHub 源码" aria-label="GitHub 源码仓库">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.37.5 0 5.78 0 12.292c0 5.211 3.438 9.63 8.205 11.188.6.111.82-.254.82-.567 0-.28-.01-1.022-.015-2.005-3.338.711-4.042-1.582-4.042-1.582-.546-1.361-1.335-1.725-1.335-1.725-1.087-.731.084-.716.084-.716 1.205.082 1.838 1.215 1.838 1.215 1.07 1.803 2.809 1.282 3.495.981.108-.763.417-1.282.76-1.577-2.665-.295-5.466-1.309-5.466-5.827 0-1.287.465-2.339 1.235-3.164-.135-.297-.54-1.498.105-3.121 0 0 1.005-.316 3.3 1.209.96-.262 1.98-.392 3-.397 1.02.005 2.04.135 3 .397 2.28-1.525 3.285-1.209 3.285-1.209.645 1.623.24 2.824.12 3.121.765.825 1.23 1.877 1.23 3.164 0 4.53-2.805 5.527-5.475 5.817.42.354.81 1.077.81 2.182 0 1.578-.015 2.846-.015 3.229 0 .309.21.678.825.562C20.565 21.917 24 17.495 24 12.292 24 5.78 18.627.5 12 .5z"/></svg>
+  </a>
+  <button class="icon-btn" id="themeBtn" title="切换深浅色"></button>
+</header>
+
+<div class="controls">
+  <div class="search-wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="text" id="search" placeholder="搜索状态码、英文名或中文名（如 404 / not found / 未找到）" autocomplete="off">
+    <button class="clear" id="searchClear" title="清空搜索">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+
+  <div class="seg" id="categorySeg">
+    <button data-cat="all" class="active">全部</button>
+    <button data-cat="1">1xx</button>
+    <button data-cat="2">2xx</button>
+    <button data-cat="3">3xx</button>
+    <button data-cat="4">4xx</button>
+    <button data-cat="5">5xx</button>
+  </div>
+
+  <div class="stat">共 <b id="totalCount">0</b> 条 · 当前显示 <b id="visibleCount">0</b> 条</div>
+</div>
+
+<main id="main">
+  <div class="container" id="container"></div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   HTTP 状态码速查工具
+   - 单文件、零依赖、纯前端
+   - 内嵌完整 RFC 状态码数据（60+ 条）
+   - 支持搜索、分类过滤、复制状态码 / 全称
+   - URL hash 直达（如 #404）
+   ========================================================= */
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+
+/* ---------- 状态码数据 ---------- */
+const STATUS_CODES = [
+  /* 1xx 信息响应 */
+  { code: 100, en: 'Continue', zh: '继续', desc: '服务器已收到请求头，客户端应继续发送请求体。', scenarios: 'POST/PUT 大文件分片上传前的 Expect: 100-continue 握手。' },
+  { code: 101, en: 'Switching Protocols', zh: '切换协议', desc: '服务器同意客户端切换到新的应用协议。', scenarios: 'WebSocket 握手成功，从 HTTP 升级到 WS。' },
+  { code: 102, en: 'Processing', zh: '处理中', desc: '服务器已收到请求并正在处理，暂无响应可用。', scenarios: 'WebDAV 长耗时操作，避免客户端超时。' },
+  { code: 103, en: 'Early Hints', zh: '早期提示', desc: '在最终响应前预先给出可能需要的资源提示。', scenarios: 'HTTP/2 推送或预加载 CSS/JS，提升首屏性能。' },
+
+  /* 2xx 成功 */
+  { code: 200, en: 'OK', zh: '成功', desc: '请求已成功处理并返回所请求的资源。', scenarios: 'GET 列表/详情、POST 提交成功且返回结果。' },
+  { code: 201, en: 'Created', zh: '已创建', desc: '请求成功并在服务器上创建了新的资源。', scenarios: 'POST 创建用户/文章/订单后返回新资源。' },
+  { code: 202, en: 'Accepted', zh: '已接受', desc: '请求已被接受，但尚未处理完成。', scenarios: '异步任务入队（如图片处理、报表生成）。' },
+  { code: 203, en: 'Non-Authoritative Information', zh: '非权威信息', desc: '返回的元信息来自本地或第三方副本，非原始服务器。', scenarios: '通过代理或 CDN 获取的缓存转换后的响应。' },
+  { code: 204, en: 'No Content', zh: '无内容', desc: '请求成功，但响应体不包含任何内容。', scenarios: 'DELETE 删除成功、PUT 更新成功无需返回数据。' },
+  { code: 205, en: 'Reset Content', zh: '重置内容', desc: '请求成功，客户端应重置提交表单的视图。', scenarios: '表单提交成功后清空表单字段。' },
+  { code: 206, en: 'Partial Content', zh: '部分内容', desc: '服务器成功返回了客户端请求的部分资源范围。', scenarios: '视频/音频分片播放、断点续传。' },
+  { code: 207, en: 'Multi-Status', zh: '多状态', desc: '响应包含多个独立操作的状态信息。', scenarios: 'WebDAV 批量操作，部分成功部分失败。' },
+  { code: 208, en: 'Already Reported', zh: '已报告', desc: '避免在 WebDAV 集合的同一成员上重复枚举。', scenarios: 'WebDAV 递归列出目录时去重。' },
+  { code: 226, en: 'IM Used', zh: 'IM 已使用', desc: '服务器完成了对实例操控请求的响应。', scenarios: 'HTTP Delta 编码，返回资源差异而非完整内容。' },
+
+  /* 3xx 重定向 */
+  { code: 300, en: 'Multiple Choices', zh: '多种选择', desc: '请求对应多个可选资源，需用户或客户端进一步选择。', scenarios: '同一资源存在不同格式/语言版本。' },
+  { code: 301, en: 'Moved Permanently', zh: '永久移动', desc: '资源已永久迁移到新 URL，后续请求应使用新地址。', scenarios: '网站换域名、HTTP 强制跳转 HTTPS。' },
+  { code: 302, en: 'Found', zh: '临时找到', desc: '资源临时位于另一个 URL，但后续请求仍使用原地址。', scenarios: '登录后临时跳转、A/B 测试分流。' },
+  { code: 303, en: 'See Other', zh: '查看其他', desc: '应使用 GET 方法访问另一个 URL 获取资源。', scenarios: 'POST 提交成功后重定向到结果页，防止重复提交。' },
+  { code: 304, en: 'Not Modified', zh: '未修改', desc: '自上次请求以来资源未改变，客户端可使用缓存。', scenarios: '携带 If-None-Match/If-Modified-Since 的条件请求。' },
+  { code: 305, en: 'Use Proxy', zh: '使用代理', desc: '请求必须通过指定的代理访问（已弃用，不推荐实现）。', scenarios: '历史遗留，现代浏览器基本不再使用。' },
+  { code: 307, en: 'Temporary Redirect', zh: '临时重定向', desc: '资源临时位于另一 URL，但请求方法不可改变。', scenarios: '表单提交临时跳转、短链服务临时跳转。' },
+  { code: 308, en: 'Permanent Redirect', zh: '永久重定向', desc: '资源永久位于另一 URL，且请求方法不可改变。', scenarios: 'API 路径永久变更，保持 POST/PUT 方法不变。' },
+
+  /* 4xx 客户端错误 */
+  { code: 400, en: 'Bad Request', zh: '错误请求', desc: '请求语法或参数有误，服务器无法理解。', scenarios: 'JSON 格式错误、必填参数缺失、字段类型不对。' },
+  { code: 401, en: 'Unauthorized', zh: '未授权', desc: '请求需要用户身份验证。', scenarios: '未登录访问受保护接口、Token 过期。' },
+  { code: 402, en: 'Payment Required', zh: '需要付款', desc: '保留给未来数字支付场景使用。', scenarios: '订阅欠费、额度用完需充值。' },
+  { code: 403, en: 'Forbidden', zh: '禁止访问', desc: '服务器理解请求，但拒绝执行（通常与权限有关）。', scenarios: '已登录但无权限访问该资源、IP 黑名单。' },
+  { code: 404, en: 'Not Found', zh: '未找到', desc: '服务器找不到请求的资源。', scenarios: 'URL 拼写错误、资源已删除、前端路由未匹配。' },
+  { code: 405, en: 'Method Not Allowed', zh: '方法不允许', desc: '请求方法被禁用，但资源本身存在。', scenarios: '对只读资源使用 POST、API 仅支持 GET。' },
+  { code: 406, en: 'Not Acceptable', zh: '不可接受', desc: '服务器无法根据客户端的 Accept 头返回可用内容。', scenarios: '请求只接受 XML，但服务端仅支持 JSON。' },
+  { code: 407, en: 'Proxy Authentication Required', zh: '需要代理认证', desc: '客户端需先通过代理服务器的身份验证。', scenarios: '公司内网代理要求输入账号密码。' },
+  { code: 408, en: 'Request Timeout', zh: '请求超时', desc: '服务器等待客户端发送请求的时间过长。', scenarios: '网络慢、请求体过大导致发送超时。' },
+  { code: 409, en: 'Conflict', zh: '冲突', desc: '请求与服务器当前状态发生冲突。', scenarios: '重复提交订单、并发编辑同一资源导致版本冲突。' },
+  { code: 410, en: 'Gone', zh: '已删除', desc: '资源曾经存在但已永久删除，且没有转发地址。', scenarios: '下架的商品、停用的旧 API 版本。' },
+  { code: 411, en: 'Length Required', zh: '需要长度', desc: '服务器要求请求必须携带 Content-Length 头。', scenarios: '某些旧服务器或安全策略拒绝 chunked 请求。' },
+  { code: 412, en: 'Precondition Failed', zh: '前置条件失败', desc: '请求中的先决条件（如 If-Match）未满足。', scenarios: '乐观锁校验失败、缓存条件不满足。' },
+  { code: 413, en: 'Payload Too Large', zh: '请求实体过大', desc: '请求体大小超过服务器能处理的范围。', scenarios: '上传视频/大文件超出限制。' },
+  { code: 414, en: 'URI Too Long', zh: 'URI 过长', desc: '请求的 URI 长度超过服务器可解析范围。', scenarios: 'GET 请求携带超长查询参数、回调 URL 过长。' },
+  { code: 415, en: 'Unsupported Media Type', zh: '不支持的媒体类型', desc: '请求体的格式不被服务器支持。', scenarios: '上传文件类型不在白名单、Content-Type 错误。' },
+  { code: 416, en: 'Range Not Satisfiable', zh: '范围不可满足', desc: '请求的资源范围不合法或超出资源大小。', scenarios: '断点续传时范围越界、多线程下载异常。' },
+  { code: 417, en: 'Expectation Failed', zh: '期望失败', desc: '服务器无法满足 Expect 请求头中的期望。', scenarios: 'Expect: 100-continue 被拒绝。' },
+  { code: 418, en: "I'm a teapot", zh: '我是茶壶', desc: '一个复活节彩蛋状态码，源自 HTCPCP/1.0 协议。', scenarios: '当服务端“拒绝”煮咖啡时幽你一默。' },
+  { code: 421, en: 'Misdirected Request', zh: '请求定向错误', desc: '请求被发送到无法生成响应的服务器。', scenarios: 'HTTP/2 连接复用但主机证书不匹配。' },
+  { code: 422, en: 'Unprocessable Entity', zh: '无法处理的实体', desc: '请求格式正确，但语义错误导致无法处理。', scenarios: '校验失败（如邮箱格式正确但已注册）。' },
+  { code: 423, en: 'Locked', zh: '已锁定', desc: '访问的资源被锁定。', scenarios: 'WebDAV 文件被其他用户锁定。' },
+  { code: 424, en: 'Failed Dependency', zh: '依赖失败', desc: '当前请求因之前某个请求失败而失败。', scenarios: 'WebDAV 批量操作中某一步失败。' },
+  { code: 425, en: 'Too Early', zh: '过早', desc: '服务器不愿承担处理可能被重放请求的风险。', scenarios: 'TLS 早期数据（0-RTT）重放防护。' },
+  { code: 426, en: 'Upgrade Required', zh: '需要升级', desc: '客户端应切换到升级后的协议再重试。', scenarios: '要求使用 TLS/1.3 或 HTTP/2。' },
+  { code: 428, en: 'Precondition Required', zh: '需要前置条件', desc: '服务器要求请求必须携带条件头以防止丢失更新。', scenarios: '要求 If-Match 或 If-Unmodified-Since。' },
+  { code: 429, en: 'Too Many Requests', zh: '请求过多', desc: '客户端发送请求过于频繁，已触发限流。', scenarios: 'API 频率限制、爬虫/刷接口被限流。' },
+  { code: 431, en: 'Request Header Fields Too Large', zh: '请求头字段过大', desc: '请求头整体或单个字段过大，服务器拒绝处理。', scenarios: 'Cookie 过多、Authorization 头过长。' },
+  { code: 451, en: 'Unavailable For Legal Reasons', zh: '因法律原因不可用', desc: '由于法律或政策原因，资源被禁止访问。', scenarios: '版权、地区屏蔽、政府审查。' },
+
+  /* 5xx 服务端错误 */
+  { code: 500, en: 'Internal Server Error', zh: '服务器内部错误', desc: '服务器遇到意外情况，无法完成请求。', scenarios: '未捕获异常、数据库连接失败、代码 Bug。' },
+  { code: 501, en: 'Not Implemented', zh: '尚未实现', desc: '服务器不具备完成请求所需的功能。', scenarios: '调用了未支持的 HTTP 方法或 API 接口。' },
+  { code: 502, en: 'Bad Gateway', zh: '错误网关', desc: '网关或代理从上游服务器收到无效响应。', scenarios: 'Nginx 反向代理的后端服务崩溃。' },
+  { code: 503, en: 'Service Unavailable', zh: '服务不可用', desc: '服务器暂时无法处理请求，通常因过载或维护。', scenarios: '服务重启、流量过大、计划内维护。' },
+  { code: 504, en: 'Gateway Timeout', zh: '网关超时', desc: '网关或代理在等待上游响应时超时。', scenarios: '后端接口响应慢、数据库查询超时。' },
+  { code: 505, en: 'HTTP Version Not Supported', zh: '不支持的 HTTP 版本', desc: '服务器不支持请求使用的 HTTP 协议版本。', scenarios: '客户端强制使用 HTTP/3 而服务端不支持。' },
+  { code: 506, en: 'Variant Also Negotiates', zh: '变体也会协商', desc: '服务器存在内部配置错误，导致透明内容协商循环。', scenarios: '内容协商配置冲突。' },
+  { code: 507, en: 'Insufficient Storage', zh: '存储空间不足', desc: '服务器无法完成操作，因为存储空间已满。', scenarios: 'WebDAV 上传文件时服务器磁盘不足。' },
+  { code: 508, en: 'Loop Detected', zh: '检测到循环', desc: '服务器在处理请求时检测到无限循环。', scenarios: 'WebDAV 绑定或重定向配置成环。' },
+  { code: 510, en: 'Not Extended', zh: '未扩展', desc: '服务器需要进一步扩展才能完成请求。', scenarios: '需要客户端提供更多扩展信息。' },
+  { code: 511, en: 'Network Authentication Required', zh: '需要网络认证', desc: '客户端需要先通过网络的认证（如 Captive Portal）。', scenarios: '公共 Wi-Fi 登录页、机场/酒店网络认证。' }
+];
+
+/* ---------- 通用工具 ---------- */
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+let toastTimer;
+function showToast(msg, ok = true) {
+  const t = $('#toast');
+  t.innerHTML = (ok
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+  ) + '<span>' + escapeHtml(msg) + '</span>';
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  // 回退方案
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function getCategory(code) { return Math.floor(code / 100); }
+function fullName(item) { return item.code + ' ' + item.en; }
+
+/* ---------- 过滤 ---------- */
+function filterStatusCodes(query, category) {
+  const q = (query || '').trim().toLowerCase();
+  return STATUS_CODES.filter(item => {
+    if (category !== 'all' && getCategory(item.code) !== parseInt(category, 10)) return false;
+    if (!q) return true;
+    return String(item.code).includes(q)
+      || item.en.toLowerCase().includes(q)
+      || item.zh.toLowerCase().includes(q)
+      || item.desc.toLowerCase().includes(q)
+      || item.scenarios.toLowerCase().includes(q);
+  });
+}
+
+/* ---------- 渲染 ---------- */
+const CATEGORY_NAMES = {
+  1: '1xx 信息响应',
+  2: '2xx 成功',
+  3: '3xx 重定向',
+  4: '4xx 客户端错误',
+  5: '5xx 服务端错误'
+};
+
+const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+
+function render(items) {
+  const container = $('#container');
+  container.innerHTML = '';
+
+  if (items.length === 0) {
+    container.innerHTML =
+      '<div class="empty">' +
+        '<h3>没有匹配的状态码</h3>' +
+        '<p>尝试更换关键词或切换到“全部”分类。</p>' +
+      '</div>';
+    $('#visibleCount').textContent = '0';
+    return;
+  }
+
+  // 按分类分组（保持原始顺序）
+  const groups = {};
+  items.forEach(item => {
+    const cat = getCategory(item.code);
+    if (!groups[cat]) groups[cat] = [];
+    groups[cat].push(item);
+  });
+
+  Object.keys(groups).sort((a, b) => a - b).forEach(cat => {
+    const section = document.createElement('div');
+    section.className = 'section';
+
+    const head = document.createElement('div');
+    head.className = 'section-head';
+    head.innerHTML =
+      '<div class="section-title">' +
+        '<span class="dot cat-' + cat + '" aria-hidden="true"></span>' +
+        escapeHtml(CATEGORY_NAMES[cat]) +
+      '</div>' +
+      '<div class="section-count">' + groups[cat].length + ' 条</div>';
+    section.appendChild(head);
+
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    groups[cat].forEach(item => grid.appendChild(buildCard(item)));
+    section.appendChild(grid);
+
+    container.appendChild(section);
+  });
+
+  $('#visibleCount').textContent = items.length;
+}
+
+function buildCard(item) {
+  const cat = getCategory(item.code);
+  const card = document.createElement('div');
+  card.className = 'card cat-' + cat;
+  card.id = 'sc-' + item.code;
+  card.setAttribute('tabindex', '0');
+  card.setAttribute('role', 'button');
+  card.setAttribute('aria-label', fullName(item) + '，' + item.zh);
+
+  card.innerHTML =
+    '<button class="copy-full" title="复制全称" aria-label="复制全称">' + COPY_ICON + '</button>' +
+    '<div class="code">' + item.code + '</div>' +
+    '<div class="en">' + escapeHtml(item.en) + '</div>' +
+    '<div class="zh">' + escapeHtml(item.zh) + '</div>' +
+    '<div class="desc">' + escapeHtml(item.desc) + '</div>' +
+    '<div class="scenarios">' + escapeHtml(item.scenarios) + '</div>';
+
+  // 点击卡片：复制状态码数字
+  card.addEventListener('click', async (e) => {
+    if (e.target.closest('.copy-full')) return;
+    if (await copyText(String(item.code))) showToast('已复制：' + item.code);
+    else showToast('复制失败', false);
+  });
+
+  // 键盘 Enter 同样复制
+  card.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.target.closest('.copy-full')) card.click();
+  });
+
+  // 复制全称按钮
+  const copyFull = card.querySelector('.copy-full');
+  copyFull.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (await copyText(fullName(item))) showToast('已复制：' + fullName(item));
+    else showToast('复制失败', false);
+  });
+
+  return card;
+}
+
+/* ---------- 搜索与分类交互 ---------- */
+let currentQuery = '';
+let currentCategory = 'all';
+
+function refresh() {
+  render(filterStatusCodes(currentQuery, currentCategory));
+  handleHash(true); // 若当前 hash 仍在过滤结果中则高亮
+}
+
+const searchInput = $('#search');
+const searchWrap = document.querySelector('.search-wrap');
+const searchClear = $('#searchClear');
+
+searchInput.addEventListener('input', () => {
+  currentQuery = searchInput.value;
+  searchWrap.classList.toggle('has-value', !!currentQuery);
+  refresh();
+});
+
+searchClear.addEventListener('click', () => {
+  searchInput.value = '';
+  currentQuery = '';
+  searchWrap.classList.remove('has-value');
+  searchInput.focus();
+  refresh();
+});
+
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') searchClear.click();
+});
+
+$$('#categorySeg button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('#categorySeg button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentCategory = btn.dataset.cat;
+    refresh();
+  });
+});
+
+/* ---------- URL hash 直达 ---------- */
+function handleHash(onlyIfRendered) {
+  const raw = (location.hash || '').replace(/^#/, '').trim();
+  if (!raw) return;
+  const code = parseInt(raw, 10);
+  if (isNaN(code)) return;
+
+  const card = document.getElementById('sc-' + code);
+  if (card) {
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.remove('highlight');
+    void card.offsetWidth; // 强制重绘，使动画可重复触发
+    card.classList.add('highlight');
+    return;
+  }
+
+  if (onlyIfRendered) return; // 仅当已在当前过滤结果中时才处理
+
+  // hash 指向的状态码不在当前过滤结果中：切换到全部并清空搜索
+  currentQuery = '';
+  currentCategory = 'all';
+  searchInput.value = '';
+  searchWrap.classList.remove('has-value');
+  $$('#categorySeg button').forEach(b => b.classList.toggle('active', b.dataset.cat === 'all'));
+  render(STATUS_CODES);
+  // DOM 更新后再定位
+  requestAnimationFrame(() => {
+    const target = document.getElementById('sc-' + code);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.add('highlight');
+    }
+  });
+}
+
+window.addEventListener('hashchange', () => handleHash(false));
+
+/* ---------- 主题切换 ---------- */
+const themeBtn = $('#themeBtn');
+const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+function setTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  themeBtn.innerHTML = dark ? SUN : MOON;
+  themeBtn.title = dark ? '切换到浅色' : '切换到深色';
+  try { localStorage.setItem('hsc-theme', dark ? 'dark' : 'light'); } catch {}
+}
+themeBtn.addEventListener('click', () => setTheme(!document.documentElement.classList.contains('dark')));
+try {
+  const saved = localStorage.getItem('hsc-theme');
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(saved ? saved === 'dark' : prefersDark);
+} catch { setTheme(false); }
+
+/* ---------- 初始化 ---------- */
+$('#totalCount').textContent = STATUS_CODES.length;
+render(STATUS_CODES);
+handleHash(false);
+</script>
+</body>
+</html>
