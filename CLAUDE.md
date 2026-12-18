@@ -32,4 +32,4 @@
 
 ## 在线地址
 
-已部署到 GitHub Pages：https://blog.wangruofeng007.com/http-status-codes/
+已部署到 GitHub Pages：https://wangruofeng.github.io/http-status-codes/
